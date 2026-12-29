@@ -1,0 +1,6 @@
+{
+  "name": "Crumb & Ledger",
+  "description": "Bakery income and expense tracker with a daily sales dashboard and ingredient cost management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

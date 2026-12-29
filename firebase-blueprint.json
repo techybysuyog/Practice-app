@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "BakerySettings": {
+      "title": "BakerySettings",
+      "description": "Configuration profile for an owner's bakery workspace, keeping financial targets and preferences free of PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bakery owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bakeryName": {
+          "type": "string",
+          "description": "Display name of the bakery.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO currency code used for display.",
+          "enum": ["USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY"]
+        },
+        "targetFoodCostPct": {
+          "type": "number",
+          "description": "Target ingredient cost percentage of total revenue (5 to 80)."
+        },
+        "monthlyFixedOverhead": {
+          "type": "number",
+          "description": "Monthly fixed overhead budget target in currency units."
+        },
+        "demoSeeded": {
+          "type": "boolean",
+          "description": "Whether initial sample entries have been loaded once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bakeryName",
+        "currency",
+        "targetFoodCostPct",
+        "monthlyFixedOverhead",
+        "demoSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Single income or expense entry in the bakery financial ledger.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "description": "Whether this entry represents revenue or cost.",
+          "enum": ["income", "expense"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Income or expense classification.",
+          "enum": [
+            "counter_sales",
+            "wholesale",
+            "custom_orders",
+            "coffee_beverages",
+            "other_income",
+            "ingredients",
+            "packaging",
+            "labor",
+            "utilities",
+            "rent",
+            "equipment",
+            "other_expense"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "description": "Entry date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total positive currency amount for the entry."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise description of the sale or expense.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ingredientGroup": {
+          "type": "string",
+          "description": "Sub-category when category is ingredients.",
+          "enum": [
+            "flour_grains",
+            "dairy_eggs",
+            "sugars_chocolate",
+            "produce_nuts",
+            "yeast_spices",
+            "none"
+          ]
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Optional count or weight sold/purchased."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Optional measurement unit such as kg, L, or orders.",
+          "maxLength": 20
+        },
+        "unitCost": {
+          "type": "number",
+          "description": "Optional price or cost per single unit."
+        },
+        "vendor": {
+          "type": "string",
+          "description": "Supplier name or sales channel customer.",
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment instrument used.",
+          "enum": ["card", "cash", "bank_transfer", "invoice"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional ledger notes.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "category",
+        "date",
+        "amount",
+        "title",
+        "ingredientGroup",
+        "quantity",
+        "unit",
+        "unitCost",
+        "vendor",
+        "paymentMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IngredientItem": {
+      "title": "IngredientItem",
+      "description": "Tracked raw bakery ingredient with supplier unit cost and par level.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Ingredient display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "group": {
+          "type": "string",
+          "description": "Ingredient pantry classification.",
+          "enum": [
+            "flour_grains",
+            "dairy_eggs",
+            "sugars_chocolate",
+            "produce_nuts",
+            "yeast_spices"
+          ]
+        },
+        "supplier": {
+          "type": "string",
+          "description": "Primary supplier name.",
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "description": "Purchase unit such as kg, L, bag, or tray.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Current unit cost."
+        },
+        "previousUnitPrice": {
+          "type": "number",
+          "description": "Previous unit cost for trend comparison."
+        },
+        "parLevel": {
+          "type": "number",
+          "description": "Target stock threshold."
+        },
+        "currentStock": {
+          "type": "number",
+          "description": "Current quantity on hand."
+        },
+        "lastPurchasedDate": {
+          "type": "string",
+          "description": "Last purchase date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "group",
+        "supplier",
+        "unit",
+        "unitPrice",
+        "previousUnitPrice",
+        "parLevel",
+        "currentStock",
+        "lastPurchasedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/bakeries/{ownerId}": {
+      "schema": { "$ref": "#/entities/BakerySettings" },
+      "description": "Per-owner bakery configuration and financial targets."
+    },
+    "/bakeries/{ownerId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Per-owner daily income and expense ledger transactions."
+    },
+    "/bakeries/{ownerId}/ingredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/IngredientItem" },
+      "description": "Per-owner raw ingredient catalog and unit cost history."
+    }
+  }
+}

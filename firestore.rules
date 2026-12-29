@@ -1,0 +1,404 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val is string && val in ['card', 'cash', 'bank_transfer', 'invoice'];
+    }
+
+    function isValidIngredientGroup(val) {
+      return val is string && val in [
+        'flour_grains',
+        'dairy_eggs',
+        'sugars_chocolate',
+        'produce_nuts',
+        'yeast_spices'
+      ];
+    }
+
+    function isValidCategoryForType(txType, category) {
+      return (
+        (txType == 'income' && category in [
+          'counter_sales',
+          'wholesale',
+          'custom_orders',
+          'coffee_beverages',
+          'other_income'
+        ]) ||
+        (txType == 'expense' && category in [
+          'ingredients',
+          'packaging',
+          'labor',
+          'utilities',
+          'rent',
+          'equipment',
+          'other_expense'
+        ])
+      );
+    }
+
+    function hasValidParentBakery(ownerId) {
+      let bakeryPath = /databases/$(database)/documents/bakeries/$(ownerId);
+      return exists(bakeryPath) && get(bakeryPath).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprint: BakerySettings
+    function isValidBakerySettings(data, ownerId) {
+      return data.ownerId is string
+        && data.ownerId == ownerId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.bakeryName is string
+        && data.bakeryName.size() >= 1
+        && data.bakeryName.size() <= 80
+        && isValidCurrency(data.currency)
+        && data.targetFoodCostPct is number
+        && data.targetFoodCostPct >= 5
+        && data.targetFoodCostPct <= 80
+        && data.monthlyFixedOverhead is number
+        && data.monthlyFixedOverhead >= 0
+        && data.monthlyFixedOverhead <= 500000
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LedgerTransaction
+    function isValidTransaction(data, ownerId) {
+      return data.ownerId is string
+        && data.ownerId == ownerId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.type is string
+        && data.type in ['income', 'expense']
+        && data.category is string
+        && isValidCategoryForType(data.type, data.category)
+        && isValidDateString(data.date)
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 1000000
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.ingredientGroup is string
+        && data.ingredientGroup in [
+          'flour_grains',
+          'dairy_eggs',
+          'sugars_chocolate',
+          'produce_nuts',
+          'yeast_spices',
+          'none'
+        ]
+        && (data.category == 'ingredients' || data.ingredientGroup == 'none')
+        && data.quantity is number
+        && data.quantity >= 0
+        && data.quantity <= 100000
+        && data.unit is string
+        && data.unit.size() <= 20
+        && data.unitCost is number
+        && data.unitCost >= 0
+        && data.unitCost <= 100000
+        && data.vendor is string
+        && data.vendor.size() <= 80
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: IngredientItem
+    function isValidIngredient(data, ownerId) {
+      return data.ownerId is string
+        && data.ownerId == ownerId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && isValidIngredientGroup(data.group)
+        && data.supplier is string
+        && data.supplier.size() <= 80
+        && data.unit is string
+        && data.unit.size() >= 1
+        && data.unit.size() <= 20
+        && data.unitPrice is number
+        && data.unitPrice > 0
+        && data.unitPrice <= 100000
+        && data.previousUnitPrice is number
+        && data.previousUnitPrice >= 0
+        && data.previousUnitPrice <= 100000
+        && data.parLevel is number
+        && data.parLevel >= 0
+        && data.parLevel <= 100000
+        && data.currentStock is number
+        && data.currentStock >= 0
+        && data.currentStock <= 100000
+        && isValidDateString(data.lastPurchasedDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Per-owner bakery settings
+    match /bakeries/{ownerId} {
+      allow get: if isOwner(ownerId) && isValidId(ownerId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isOwner(ownerId)
+        && isValidId(ownerId)
+        && incoming().keys().hasAll([
+          'ownerId',
+          'bakeryName',
+          'currency',
+          'targetFoodCostPct',
+          'monthlyFixedOverhead',
+          'demoSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId',
+          'bakeryName',
+          'currency',
+          'targetFoodCostPct',
+          'monthlyFixedOverhead',
+          'demoSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidBakerySettings(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(ownerId)
+        && isValidId(ownerId)
+        && isValidBakerySettings(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update bakery preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'bakeryName',
+            'currency',
+            'targetFoodCostPct',
+            'monthlyFixedOverhead',
+            'updatedAt'
+          ]) ||
+          // Action: Mark demo data seeded (one-way false -> true)
+          (
+            existing().demoSeeded == false
+            && incoming().demoSeeded == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'demoSeeded',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      // Income and expense ledger transactions
+      match /transactions/{transactionId} {
+        allow get: if isOwner(ownerId) && isValidId(ownerId) && isValidId(transactionId);
+        allow list: if isOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(transactionId)
+          && incoming().keys().hasAll([
+            'ownerId',
+            'type',
+            'category',
+            'date',
+            'amount',
+            'title',
+            'ingredientGroup',
+            'quantity',
+            'unit',
+            'unitCost',
+            'vendor',
+            'paymentMethod',
+            'notes',
+            'createdAt',
+            'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId',
+            'type',
+            'category',
+            'date',
+            'amount',
+            'title',
+            'ingredientGroup',
+            'quantity',
+            'unit',
+            'unitCost',
+            'vendor',
+            'paymentMethod',
+            'notes',
+            'createdAt',
+            'updatedAt'
+          ])
+          && isValidTransaction(incoming(), ownerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentBakery(ownerId);
+
+        allow update: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type',
+            'category',
+            'date',
+            'amount',
+            'title',
+            'ingredientGroup',
+            'quantity',
+            'unit',
+            'unitCost',
+            'vendor',
+            'paymentMethod',
+            'notes',
+            'updatedAt'
+          ])
+          && hasValidParentBakery(ownerId);
+
+        allow delete: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(transactionId)
+          && hasValidParentBakery(ownerId);
+      }
+
+      // Raw ingredient cost catalog
+      match /ingredients/{ingredientId} {
+        allow get: if isOwner(ownerId) && isValidId(ownerId) && isValidId(ingredientId);
+        allow list: if isOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(ingredientId)
+          && incoming().keys().hasAll([
+            'ownerId',
+            'name',
+            'group',
+            'supplier',
+            'unit',
+            'unitPrice',
+            'previousUnitPrice',
+            'parLevel',
+            'currentStock',
+            'lastPurchasedDate',
+            'createdAt',
+            'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId',
+            'name',
+            'group',
+            'supplier',
+            'unit',
+            'unitPrice',
+            'previousUnitPrice',
+            'parLevel',
+            'currentStock',
+            'lastPurchasedDate',
+            'createdAt',
+            'updatedAt'
+          ])
+          && isValidIngredient(incoming(), ownerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentBakery(ownerId);
+
+        allow update: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(ingredientId)
+          && isValidIngredient(incoming(), ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit ingredient details and price
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'group',
+              'supplier',
+              'unit',
+              'unitPrice',
+              'previousUnitPrice',
+              'parLevel',
+              'currentStock',
+              'lastPurchasedDate',
+              'updatedAt'
+            ]) ||
+            // Action: Quick stock restock / purchase log
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'unitPrice',
+              'previousUnitPrice',
+              'currentStock',
+              'lastPurchasedDate',
+              'updatedAt'
+            ])
+          )
+          && hasValidParentBakery(ownerId);
+
+        allow delete: if isVerified()
+          && isOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(ingredientId)
+          && hasValidParentBakery(ownerId);
+      }
+    }
+  }
+}

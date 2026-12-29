@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Botanical Forest & Linen Studio Palette */
+  --color-canvas: #F4F2EE;
+  --color-surface: #FFFFFF;
+  --color-border-hairline: #E4DFD5;
+  --color-forest: #14231F;
+  --color-forest-accent: #1A3A32;
+  --color-forest-hover: #122A24;
+  --color-forest-soft: #223A33;
+  --color-ink: #16211E;
+  --color-muted: #5A645F;
+
+  /* Financial Semantic Colors */
+  --color-income: #0F766E;
+  --color-expense: #B42318;
+  --color-ingredient: #C27803;
+  --color-overhead: #3B556E;
+  --color-saffron: #D97706;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Recharts crisp styling */
+.recharts-cartesian-axis-tick-value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: #6A736E;
+}
+
+.recharts-tooltip-wrapper {
+  outline: none;
+}
